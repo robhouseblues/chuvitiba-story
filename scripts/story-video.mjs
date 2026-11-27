@@ -30,12 +30,10 @@ const { values } = parseArgs({
   options: {
     url: { type: 'string', default: 'https://staff.chuvitibahoje.com/story' },
     saida: { type: 'string', default: 'story.mp4' },
-    segundos: { type: 'string', default: '10' },
+    segundos: { type: 'string' },
     relogio: { type: 'string' },
   },
 });
-const seconds = Number(values.segundos);
-if (!(seconds >= 3 && seconds <= 60)) throw new Error('--segundos: a Story video runs 3 to 60 seconds');
 if (spawnSync('ffmpeg', ['-version']).error) throw new Error('ffmpeg is not on the PATH');
 
 const WIDTH = 1080;
@@ -62,6 +60,9 @@ try {
   const response = await page.goto(values.url, { waitUntil: 'networkidle' });
   if (!response?.ok()) throw new Error(`${values.url}: ${response?.status() ?? 'no response'}`);
   if (!(await page.evaluate(() => document.documentElement.hasAttribute('data-story')))) throw new Error(`${values.url}: not the page to record`);
+  // How long: as asked, or as the page says (a match day's Story, sped up, runs longer: data-acelerado), or 10 seconds.
+  const seconds = Number(values.segundos ?? (await page.evaluate(() => document.documentElement.dataset.acelerado)) ?? 10);
+  if (!(seconds >= 3 && seconds <= 60)) throw new Error('--segundos: a Story video runs 3 to 60 seconds');
   await page.evaluate(() => document.fonts.ready);
   // Long enough for what the page does on timers once it is up: the scene laid out again for
   // the font, 80 ms after it arrives.

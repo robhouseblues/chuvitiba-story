@@ -33,7 +33,7 @@ const { values } = parseArgs({
     url: { type: 'string', default: 'https://staff.chuvitibahoje.com/card/video' },
     saida: { type: 'string', default: 'card.mp4' },
     legenda: { type: 'string' },
-    segundos: { type: 'string', default: '10' },
+    segundos: { type: 'string' },
     relogio: { type: 'string' },
   },
 });
@@ -42,8 +42,6 @@ const HEIGHT = 720;
 const VIDEO_FPS = 60;
 /** X's limit for a post. */
 const MAX_CAPTION = 280;
-const seconds = Number(values.segundos);
-if (!(seconds >= 3 && seconds <= 60)) throw new Error('--segundos: a card video runs 3 to 60 seconds');
 if (spawnSync('ffmpeg', ['-version']).error) throw new Error('ffmpeg is not on the PATH');
 const captionFile = values.legenda ?? values.saida.replace(/\.mp4$/i, '') + '.txt';
 const start = values.relogio ? Date.parse(values.relogio) : Date.now();
@@ -61,6 +59,9 @@ try {
   const response = await page.goto(values.url, { waitUntil: 'networkidle' });
   if (!response?.ok()) throw new Error(`no card: ${values.url} answered ${response?.status() ?? 'nothing'}: ${((await response?.text()) ?? '').trim()}`);
   if (!(await page.evaluate(() => document.documentElement.hasAttribute('data-story')))) throw new Error(`${values.url}: not the page to record`);
+  // How long: as asked, or as the page says (a match day's, sped up, runs longer: data-acelerado), or 10 seconds.
+  const seconds = Number(values.segundos ?? (await page.evaluate(() => document.documentElement.dataset.acelerado)) ?? 10);
+  if (!(seconds >= 3 && seconds <= 60)) throw new Error('--segundos: a card video runs 3 to 60 seconds');
   await page.evaluate(() => document.fonts.ready);
   const font = await page.evaluate(() => [...document.fonts].some((face) => face.family.includes('Pixelify') && face.status === 'loaded'));
   if (!font) throw new Error('no card: the Pixelify Sans font did not load');
