@@ -40,6 +40,11 @@ const { values } = parseArgs({
 const WIDTH = 1280;
 const HEIGHT = 720;
 const VIDEO_FPS = 60;
+/**
+ * Duna's day video (17/12/2026, user): the worm going across behind the greenhouse with the Fremen riding it, as the
+ * Story's (story-video.mjs DUNA): the scene's round (public/cena/duna.js CICLO) has it crossing from 45.4 s to 59.4 s.
+ */
+const DUNA = { from: 44, seconds: 16 };
 /** X's limit for a post. */
 const MAX_CAPTION = 280;
 if (spawnSync('ffmpeg', ['-version']).error) throw new Error('ffmpeg is not on the PATH');
@@ -60,7 +65,10 @@ try {
   if (!response?.ok()) throw new Error(`no card: ${values.url} answered ${response?.status() ?? 'nothing'}: ${((await response?.text()) ?? '').trim()}`);
   if (!(await page.evaluate(() => document.documentElement.hasAttribute('data-story')))) throw new Error(`${values.url}: not the page to record`);
   // How long: as asked, or as the page says (a match day's, sped up, runs longer: data-acelerado), or 10 seconds.
-  const seconds = Number(values.segundos ?? (await page.evaluate(() => document.documentElement.dataset.acelerado)) ?? 10);
+  // Duna's day: the ridden worm going across (DUNA above).
+  const dia = await page.evaluate(() => ({ acelerado: document.documentElement.dataset.acelerado, evento: document.documentElement.dataset.eventoDia }));
+  const from = dia.evento === 'duna' ? DUNA.from : 0;
+  const seconds = Number(values.segundos ?? dia.acelerado ?? (dia.evento === 'duna' ? DUNA.seconds : 10));
   if (!(seconds >= 3 && seconds <= 60)) throw new Error('--segundos: a card video runs 3 to 60 seconds');
   await page.evaluate(() => document.fonts.ready);
   const font = await page.evaluate(() => [...document.fonts].some((face) => face.family.includes('Pixelify') && face.status === 'loaded'));
@@ -89,7 +97,7 @@ try {
 
   let checked = false;
   for (let i = 0; i < seconds * fps; i++) {
-    await page.evaluate((t) => window.chuvitibaQuadros?.draw(t), i / fps);
+    await page.evaluate((t) => window.chuvitibaQuadros?.draw(t), from + i / fps);
     if (!checked) {
       checked = true;
       const drawn = await page.evaluate(() => {
