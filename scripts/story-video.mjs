@@ -39,6 +39,8 @@ if (spawnSync('ffmpeg', ['-version']).error) throw new Error('ffmpeg is not on t
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const VIDEO_FPS = 24;
+/** Duna's day Story: the worm's whole round (see below). */
+const DUNA_SECONDS = 59.5;
 
 const browser = await chromium.launch();
 try {
@@ -61,7 +63,10 @@ try {
   if (!response?.ok()) throw new Error(`${values.url}: ${response?.status() ?? 'no response'}`);
   if (!(await page.evaluate(() => document.documentElement.hasAttribute('data-story')))) throw new Error(`${values.url}: not the page to record`);
   // How long: as asked, or as the page says (a match day's Story, sped up, runs longer: data-acelerado), or 10 seconds.
-  const seconds = Number(values.segundos ?? (await page.evaluate(() => document.documentElement.dataset.acelerado)) ?? 10);
+  // Duna's day (17/12/2026, user): the worm's whole round, from the Fremen planting the thumper to the worm rising, going
+  // under and crossing, ridden (public/cena/duna.js CICLO: its crossing ends at 59.4 s), just under Instagram's 60.
+  const dia = await page.evaluate(() => ({ acelerado: document.documentElement.dataset.acelerado, evento: document.documentElement.dataset.eventoDia }));
+  const seconds = Number(values.segundos ?? dia.acelerado ?? (dia.evento === 'duna' ? DUNA_SECONDS : 10));
   if (!(seconds >= 3 && seconds <= 60)) throw new Error('--segundos: a Story video runs 3 to 60 seconds');
   await page.evaluate(() => document.fonts.ready);
   // Long enough for what the page does on timers once it is up: the scene laid out again for
